@@ -20,3 +20,5 @@ The site is published from the `main` branch and root directory.
 ## Run locally
 
 Open `index.html` directly in a browser. No server or dependencies are required.
+
+The quiz saves the best score in browser-local storage for the current browser profile. Clearing browser data or unavailable storage can remove or prevent the saved score.
