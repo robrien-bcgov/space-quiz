@@ -18,6 +18,8 @@
       --correct-bg: #daf4e8;
       --wrong: #c84c61;
       --wrong-bg: #ffe1e6;
+      --review-correct: #0f7253;
+      --review-wrong: #a83249;
       --shadow: 0 24px 60px rgba(64, 74, 130, 0.16);
     }
 
@@ -34,6 +36,8 @@
         --correct-bg: rgba(46, 170, 126, 0.20);
         --wrong: #ff8598;
         --wrong-bg: rgba(207, 67, 95, 0.20);
+        --review-correct: var(--correct);
+        --review-wrong: var(--wrong);
         --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
       }
     }
@@ -346,11 +350,11 @@
     }
 
     .review-item .selected-answer {
-      color: var(--wrong);
+      color: var(--review-wrong);
     }
 
     .review-item .correct-answer {
-      color: var(--correct);
+      color: var(--review-correct);
     }
 
     .no-review {
