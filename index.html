@@ -399,11 +399,33 @@
       answers: Object.freeze(question.answers)
     })));
 
-    const initialQuizState = Object.freeze({
+    const shuffle = items => {
+      const shuffled = [...items];
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+      }
+      return shuffled;
+    };
+
+    const shuffleAnswers = question => {
+      const answersWithIndexes = question.answers.map((answer, index) => ({ answer, isCorrect: index === question.correct }));
+      const shuffledAnswers = shuffle(answersWithIndexes);
+      return Object.freeze({
+        question: question.question,
+        answers: Object.freeze(shuffledAnswers.map(item => item.answer)),
+        correct: shuffledAnswers.findIndex(item => item.isCorrect)
+      });
+    };
+
+    const createQuiz = () => Object.freeze(shuffle(questions).map(shuffleAnswers));
+
+    const createInitialQuizState = () => Object.freeze({
       currentQuestion: 0,
       score: 0,
       acceptingAnswers: true,
-      stage: "quiz"
+      stage: "quiz",
+      quiz: createQuiz()
     });
 
     const quizView = document.getElementById("quizView");
@@ -420,7 +442,7 @@
     const resultMessage = document.getElementById("resultMessage");
     const restartButton = document.getElementById("restart");
 
-    const getCurrentQuestion = state => questions[state.currentQuestion];
+    const getCurrentQuestion = state => state.quiz[state.currentQuestion];
     const isCorrectAnswer = (state, answerIndex) => answerIndex === getCurrentQuestion(state).correct;
     const answerQuiz = (state, answerIndex) => !state.acceptingAnswers
       ? state
@@ -429,16 +451,16 @@
           score: state.score + (isCorrectAnswer(state, answerIndex) ? 1 : 0),
           acceptingAnswers: false
         };
-    const advanceQuiz = state => state.currentQuestion + 1 < questions.length
+    const advanceQuiz = state => state.currentQuestion + 1 < state.quiz.length
       ? {
           ...state,
           currentQuestion: state.currentQuestion + 1,
           acceptingAnswers: true
         }
       : { ...state, stage: "results", acceptingAnswers: false };
-    const restartQuiz = () => initialQuizState;
+    const restartQuiz = createInitialQuizState;
 
-    const getResultReaction = score => score === questions.length
+    const getResultReaction = (score, questionCount) => score === questionCount
       ? { emoji: "🚀", message: "Perfect mission! You're a cosmic genius." }
       : score >= 7
         ? { emoji: "🪐", message: "Great mission! Your space knowledge shines." }
@@ -457,9 +479,9 @@
 
     const renderQuestion = state => {
       const item = getCurrentQuestion(state);
-      questionCount.textContent = `Question ${state.currentQuestion + 1} of ${questions.length}`;
+      questionCount.textContent = `Question ${state.currentQuestion + 1} of ${state.quiz.length}`;
       scoreText.textContent = `Score: ${state.score}`;
-      progressBar.style.transform = `scaleX(${(state.currentQuestion + 1) / questions.length})`;
+      progressBar.style.transform = `scaleX(${(state.currentQuestion + 1) / state.quiz.length})`;
       progressTrack.setAttribute("aria-valuenow", String(state.currentQuestion + 1));
       questionText.textContent = item.question;
       feedback.textContent = "";
@@ -490,10 +512,10 @@
     };
 
     const renderResults = state => {
-      const reaction = getResultReaction(state.score);
+      const reaction = getResultReaction(state.score, state.quiz.length);
       quizView.classList.add("hidden");
       resultsView.classList.remove("hidden");
-      finalScore.textContent = `${state.score} / ${questions.length}`;
+      finalScore.textContent = `${state.score} / ${state.quiz.length}`;
       resultEmoji.textContent = reaction.emoji;
       resultMessage.textContent = reaction.message;
     };
@@ -502,7 +524,7 @@
       ? renderResults(state)
       : renderQuestion(state);
 
-    let state = initialQuizState;
+    let state = createInitialQuizState();
 
     const updateState = transition => {
       state = transition(state);
