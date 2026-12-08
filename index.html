@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Space Exploration Quiz</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eef3ff;
+      --card: rgba(255, 255, 255, 0.82);
+      --text: #17213c;
+      --muted: #66718d;
+      --line: #dfe5f2;
+      --accent: #5b67df;
+      --accent-strong: #4652c9;
+      --correct: #168766;
+      --correct-bg: #daf4e8;
+      --wrong: #c84c61;
+      --wrong-bg: #ffe1e6;
+      --shadow: 0 24px 60px rgba(64, 74, 130, 0.16);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #090d20;
+        --card: rgba(20, 27, 58, 0.88);
+        --text: #f4f6ff;
+        --muted: #adb6d3;
+        --line: #303a63;
+        --accent: #8f98ff;
+        --accent-strong: #aab1ff;
+        --correct: #73ddb1;
+        --correct-bg: rgba(46, 170, 126, 0.20);
+        --wrong: #ff8598;
+        --wrong-bg: rgba(207, 67, 95, 0.20);
+        --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow-x: hidden;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(143, 152, 255, 0.22), transparent 28rem),
+        radial-gradient(circle at 88% 82%, rgba(91, 103, 223, 0.16), transparent 24rem),
+        var(--bg);
+      transition: background-color 250ms ease, color 250ms ease;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      width: 100%;
+      height: 100%;
+      opacity: 0.92;
+    }
+
+    .quiz-shell {
+      position: relative;
+      z-index: 1;
+      width: min(520px, calc(100% - 32px));
+      padding: 24px 0;
+    }
+
+    .card {
+      min-height: 420px;
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(143, 152, 255, 0.32);
+      border-radius: 12px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .card::before,
+    .card::after {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+    }
+
+    .card::before {
+      top: 8px;
+      left: 8px;
+      border-top: 2px solid var(--accent);
+      border-left: 2px solid var(--accent);
+    }
+
+    .card::after {
+      right: 8px;
+      bottom: 8px;
+      border-right: 2px solid var(--accent);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .mission-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 28px;
+      margin: -12px -12px 18px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--muted);
+      background: rgba(143, 152, 255, 0.06);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .mission-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mission-state::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--correct);
+      outline: 1px solid rgba(143, 152, 255, 0.35);
+      outline-offset: 2px;
+    }
+
+    .quiz-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .score {
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      height: 8px;
+      margin-bottom: 28px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: var(--line);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), #a86fdf);
+      transform: scaleX(0.1);
+      transform-origin: left;
+      transition: transform 450ms cubic-bezier(.2,.8,.2,1);
+    }
+
+    .question-label {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      min-height: 72px;
+      margin: 0 0 22px;
+      font-size: clamp(24px, 7vw, 32px);
+      line-height: 1.2;
+      letter-spacing: -0.035em;
+    }
+
+    .answers {
+      display: grid;
+      gap: 10px;
+    }
+
+    .answer {
+      width: 100%;
+      min-height: 54px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.32);
+      font: inherit;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    @media (hover: hover) {
+      .answer:not(:disabled):hover {
+        transform: translateY(-2px);
+        border-color: var(--accent);
+        background: rgba(143, 152, 255, 0.10);
+      }
+    }
+
+    .answer:focus-visible,
+    .restart:focus-visible {
+      outline: 3px solid rgba(143, 152, 255, 0.55);
+      outline-offset: 3px;
+    }
+
+    .answer.correct {
+      border-color: var(--correct);
+      color: var(--correct);
+      background: var(--correct-bg);
+      animation: correctPop 420ms ease;
+    }
+
+    .answer.wrong {
+      border-color: var(--wrong);
+      color: var(--wrong);
+      background: var(--wrong-bg);
+      animation: shake 420ms ease;
+    }
+
+    .answer:disabled { cursor: default; }
+
+    .feedback {
+      min-height: 24px;
+      margin: 14px 2px 0;
+      color: var(--muted);
+      font-weight: 750;
+    }
+
+    .feedback.correct { color: var(--correct); }
+    .feedback.wrong { color: var(--wrong); }
+
+    .results {
+      display: grid;
+      min-height: 364px;
+      place-items: center;
+      text-align: center;
+    }
+
+    .result-inner { animation: resultIn 650ms cubic-bezier(.2,.8,.2,1); }
+
+    .emoji {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 72px;
+      line-height: 1;
+      filter: drop-shadow(0 12px 18px rgba(91, 103, 223, 0.20));
+    }
+
+    .results h1 {
+      min-height: auto;
+      margin-bottom: 8px;
+    }
+
+    .results p {
+      margin: 0 0 22px;
+      color: var(--muted);
+    }
+
+    .final-score {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--accent);
+      font-size: 44px;
+      font-weight: 850;
+      line-height: 1;
+    }
+
+    .restart {
+      min-width: 160px;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 6px;
+      color: white;
+      background: var(--accent-strong);
+      box-shadow: 0 10px 24px rgba(91, 103, 223, 0.28);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+
+    .restart:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px rgba(91, 103, 223, 0.36);
+    }
+
+    .hidden { display: none; }
+
+    @keyframes correctPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.025); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(3px); }
+    }
+
+    @keyframes resultIn {
+      from { opacity: 0; transform: translateY(16px) scale(.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .quiz-shell { width: min(520px, calc(100% - 20px)); }
+      .card { min-height: 390px; padding: 22px 18px; border-radius: 20px; }
+      h1 { min-height: 62px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas class="stars" id="starfield" aria-hidden="true"></canvas>
+  <main class="quiz-shell">
+    <section class="card" id="quizCard" aria-live="polite">
+      <div id="quizView">
+        <div class="mission-status" aria-hidden="true">
+          <span>EXPL-10 / LIVE</span>
+          <span class="mission-state">System nominal</span>
+        </div>
+        <div class="quiz-top">
+          <span id="questionCount">Question 1 of 10</span>
+          <span class="score" id="score">Score: 0</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="1">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="question-label">Space Exploration</p>
+        <h1 id="question"></h1>
+        <div class="answers" id="answers"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+
+      <div class="results hidden" id="resultsView">
+        <div class="result-inner">
+          <span class="emoji" id="resultEmoji" aria-hidden="true"></span>
+          <h1 id="resultTitle">Mission complete!</h1>
+          <p><span class="final-score" id="finalScore"></span><span id="resultMessage"></span></p>
+          <button class="restart" id="restart" type="button">Launch again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const questions = [
+      {
+        question: "Which planet is known as the Red Planet?",
+        answers: ["Venus", "Mars", "Jupiter", "Mercury"],
+        correct: 1
+      },
+      {
+        question: "What is the name of the galaxy that contains Earth?",
+        answers: ["Andromeda", "Whirlpool", "Milky Way", "Sombrero"],
+        correct: 2
+      },
+      {
+        question: "Who was the first person to walk on the Moon?",
+        answers: ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "John Glenn"],
+        correct: 1
+      },
+      {
+        question: "Which planet has the most prominent ring system?",
+        answers: ["Saturn", "Neptune", "Mars", "Venus"],
+        correct: 0
+      },
+      {
+        question: "What is the largest planet in our solar system?",
+        answers: ["Earth", "Neptune", "Jupiter", "Uranus"],
+        correct: 2
+      },
+      {
+        question: "Which spacecraft was the first to leave the solar system?",
+        answers: ["Voyager 1", "Apollo 11", "Cassini", "New Horizons"],
+        correct: 0
+      },
+      {
+        question: "What force keeps planets in orbit around the Sun?",
+        answers: ["Magnetism", "Friction", "Gravity", "Solar wind"],
+        correct: 2
+      },
+      {
+        question: "How long does light from the Sun take to reach Earth?",
+        answers: ["About 8 minutes", "About 8 seconds", "About 8 hours", "About 8 days"],
+        correct: 0
+      },
+      {
+        question: "Which moon is the largest in our solar system?",
+        answers: ["Titan", "Europa", "Ganymede", "The Moon"],
+        correct: 2
+      },
+      {
+        question: "What is the name of our Sun?",
+        answers: ["Sol", "Helios", "Polaris", "Vega"],
+        correct: 0
+      }
+    ];
+
+    let currentQuestion = 0;
+    let score = 0;
+    let acceptingAnswers = true;
+
+    const quizView = document.getElementById("quizView");
+    const resultsView = document.getElementById("resultsView");
+    const questionCount = document.getElementById("questionCount");
+    const scoreText = document.getElementById("score");
+    const progressBar = document.getElementById("progressBar");
+    const progressTrack = document.querySelector(".progress-track");
+    const questionText = document.getElementById("question");
+    const answersContainer = document.getElementById("answers");
+    const feedback = document.getElementById("feedback");
+    const finalScore = document.getElementById("finalScore");
+    const resultEmoji = document.getElementById("resultEmoji");
+    const resultMessage = document.getElementById("resultMessage");
+    const restartButton = document.getElementById("restart");
+
+    function renderQuestion() {
+      const item = questions[currentQuestion];
+      acceptingAnswers = true;
+      questionCount.textContent = `Question ${currentQuestion + 1} of ${questions.length}`;
+      scoreText.textContent = `Score: ${score}`;
+      progressBar.style.transform = `scaleX(${(currentQuestion + 1) / questions.length})`;
+      progressTrack.setAttribute("aria-valuenow", String(currentQuestion + 1));
+      questionText.textContent = item.question;
+      feedback.textContent = "";
+      feedback.className = "feedback";
+      answersContainer.replaceChildren();
+
+      item.answers.forEach((answer, index) => {
+        const button = document.createElement("button");
+        button.className = "answer";
+        button.type = "button";
+        button.textContent = answer;
+        button.addEventListener("click", () => selectAnswer(index, button));
+        answersContainer.appendChild(button);
+      });
+    }
+
+    function selectAnswer(index, button) {
+      if (!acceptingAnswers) return;
+      acceptingAnswers = false;
+      const item = questions[currentQuestion];
+      const buttons = [...answersContainer.querySelectorAll(".answer")];
+
+      buttons.forEach(answerButton => { answerButton.disabled = true; });
+
+      if (index === item.correct) {
+        score++;
+        button.classList.add("correct");
+        feedback.textContent = "Correct — stellar!";
+        feedback.className = "feedback correct";
+      } else {
+        button.classList.add("wrong");
+        buttons[item.correct].classList.add("correct");
+        feedback.textContent = `Not quite — it was ${item.answers[item.correct]}.`;
+        feedback.className = "feedback wrong";
+      }
+
+      scoreText.textContent = `Score: ${score}`;
+
+      window.setTimeout(() => {
+        currentQuestion++;
+        if (currentQuestion < questions.length) {
+          renderQuestion();
+        } else {
+          showResults();
+        }
+      }, 1050);
+    }
+
+    function showResults() {
+      quizView.classList.add("hidden");
+      resultsView.classList.remove("hidden");
+      finalScore.textContent = `${score} / ${questions.length}`;
+
+      if (score === 10) {
+        resultEmoji.textContent = "🚀";
+        resultMessage.textContent = "Perfect mission! You're a cosmic genius.";
+      } else if (score >= 7) {
+        resultEmoji.textContent = "🪐";
+        resultMessage.textContent = "Great mission! Your space knowledge shines.";
+      } else if (score >= 4) {
+        resultEmoji.textContent = "🌙";
+        resultMessage.textContent = "Good start! There's a whole universe to explore.";
+      } else {
+        resultEmoji.textContent = "🌍";
+        resultMessage.textContent = "Keep exploring — every astronaut starts somewhere.";
+      }
+    }
+
+    function restartQuiz() {
+      currentQuestion = 0;
+      score = 0;
+      resultsView.classList.add("hidden");
+      quizView.classList.remove("hidden");
+      renderQuestion();
+      answersContainer.querySelector(".answer")?.focus();
+    }
+
+    restartButton.addEventListener("click", restartQuiz);
+    renderQuestion();
+
+    function drawStarfield() {
+      const canvas = document.getElementById("starfield");
+      const ctx = canvas.getContext("2d");
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "rgba(4, 10, 28, 0.72)";
+      ctx.fillRect(0, 0, width, height);
+
+      let seed = 1208;
+      const random = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      const milkyWay = ctx.createLinearGradient(
+        width * 0.05,
+        height * 0.78,
+        width * 0.82,
+        height * 0.08
+      );
+      milkyWay.addColorStop(0, "rgba(128, 154, 204, 0)");
+      milkyWay.addColorStop(0.38, "rgba(158, 176, 210, 0.10)");
+      milkyWay.addColorStop(0.58, "rgba(213, 198, 183, 0.07)");
+      milkyWay.addColorStop(1, "rgba(128, 154, 204, 0)");
+      ctx.save();
+      ctx.translate(width * 0.42, height * 0.42);
+      ctx.rotate(-0.92);
+      ctx.scale(1, 0.18);
+      ctx.fillStyle = milkyWay;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, width * 0.72, height * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      for (let i = 0; i < Math.floor(width * height / 2400); i++) {
+        const x = random() * width;
+        const y = random() * height;
+        const sizeRoll = random();
+        const radius = sizeRoll > 0.985 ? 1.7 : sizeRoll > 0.82 ? 1.05 : 0.55;
+        const alpha = 0.32 + random() * 0.68;
+        const warmth = random();
+        ctx.beginPath();
+        ctx.fillStyle = warmth > 0.92
+          ? `rgba(255, 221, 183, ${alpha})`
+          : warmth < 0.12
+            ? `rgba(181, 205, 255, ${alpha})`
+            : `rgba(235, 241, 255, ${alpha})`;
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const constellation = [
+        [0.16, 0.27], [0.20, 0.21], [0.25, 0.24], [0.29, 0.18],
+        [0.33, 0.27], [0.38, 0.22], [0.42, 0.30],
+        [0.58, 0.74], [0.62, 0.68], [0.67, 0.71], [0.71, 0.63],
+        [0.76, 0.68], [0.72, 0.79], [0.66, 0.82]
+      ];
+      ctx.save();
+      ctx.strokeStyle = "rgba(167, 190, 226, 0.13)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const [x, y] = constellation[i];
+        if (i === 0) ctx.moveTo(x * width, y * height);
+        else ctx.lineTo(x * width, y * height);
+      }
+      ctx.moveTo(constellation[7][0] * width, constellation[7][1] * height);
+      for (let i = 8; i < constellation.length; i++) {
+        const [x, y] = constellation[i];
+        ctx.lineTo(x * width, y * height);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      [
+        [0.16, 0.27, 1.8], [0.20, 0.21, 1.2], [0.25, 0.24, 1.5],
+        [0.29, 0.18, 1.8], [0.33, 0.27, 1.1], [0.38, 0.22, 1.3],
+        [0.42, 0.30, 1.6], [0.58, 0.74, 2.0], [0.62, 0.68, 1.4],
+        [0.67, 0.71, 1.7], [0.71, 0.63, 1.5], [0.76, 0.68, 1.2],
+        [0.72, 0.79, 1.1], [0.66, 0.82, 1.5]
+      ].forEach(([x, y, radius]) => {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255, 248, 226, 0.94)";
+        ctx.arc(x * width, y * height, radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    drawStarfield();
+    window.addEventListener("resize", drawStarfield);
+  </script>
+</body>
+</html>
