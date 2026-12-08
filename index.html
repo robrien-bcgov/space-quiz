@@ -383,62 +383,28 @@
   </main>
 
   <script>
-    const questions = [
-      {
-        question: "Which planet is known as the Red Planet?",
-        answers: ["Venus", "Mars", "Jupiter", "Mercury"],
-        correct: 1
-      },
-      {
-        question: "What is the name of the galaxy that contains Earth?",
-        answers: ["Andromeda", "Whirlpool", "Milky Way", "Sombrero"],
-        correct: 2
-      },
-      {
-        question: "Who was the first person to walk on the Moon?",
-        answers: ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "John Glenn"],
-        correct: 1
-      },
-      {
-        question: "Which planet has the most prominent ring system?",
-        answers: ["Saturn", "Neptune", "Mars", "Venus"],
-        correct: 0
-      },
-      {
-        question: "What is the largest planet in our solar system?",
-        answers: ["Earth", "Neptune", "Jupiter", "Uranus"],
-        correct: 2
-      },
-      {
-        question: "Which spacecraft was the first to leave the solar system?",
-        answers: ["Voyager 1", "Apollo 11", "Cassini", "New Horizons"],
-        correct: 0
-      },
-      {
-        question: "What force keeps planets in orbit around the Sun?",
-        answers: ["Magnetism", "Friction", "Gravity", "Solar wind"],
-        correct: 2
-      },
-      {
-        question: "How long does light from the Sun take to reach Earth?",
-        answers: ["About 8 minutes", "About 8 seconds", "About 8 hours", "About 8 days"],
-        correct: 0
-      },
-      {
-        question: "Which moon is the largest in our solar system?",
-        answers: ["Titan", "Europa", "Ganymede", "The Moon"],
-        correct: 2
-      },
-      {
-        question: "What is the name of our Sun?",
-        answers: ["Sol", "Helios", "Polaris", "Vega"],
-        correct: 0
-      }
-    ];
+    const questions = Object.freeze([
+      { question: "Which planet is known as the Red Planet?", answers: ["Venus", "Mars", "Jupiter", "Mercury"], correct: 1 },
+      { question: "What is the name of the galaxy that contains Earth?", answers: ["Andromeda", "Whirlpool", "Milky Way", "Sombrero"], correct: 2 },
+      { question: "Who was the first person to walk on the Moon?", answers: ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "John Glenn"], correct: 1 },
+      { question: "Which planet has the most prominent ring system?", answers: ["Saturn", "Neptune", "Mars", "Venus"], correct: 0 },
+      { question: "What is the largest planet in our solar system?", answers: ["Earth", "Neptune", "Jupiter", "Uranus"], correct: 2 },
+      { question: "Which spacecraft was the first to leave the solar system?", answers: ["Voyager 1", "Apollo 11", "Cassini", "New Horizons"], correct: 0 },
+      { question: "What force keeps planets in orbit around the Sun?", answers: ["Magnetism", "Friction", "Gravity", "Solar wind"], correct: 2 },
+      { question: "How long does light from the Sun take to reach Earth?", answers: ["About 8 minutes", "About 8 seconds", "About 8 hours", "About 8 days"], correct: 0 },
+      { question: "Which moon is the largest in our solar system?", answers: ["Titan", "Europa", "Ganymede", "The Moon"], correct: 2 },
+      { question: "What is the name of our Sun?", answers: ["Sol", "Helios", "Polaris", "Vega"], correct: 0 }
+    ].map(question => Object.freeze({
+      ...question,
+      answers: Object.freeze(question.answers)
+    })));
 
-    let currentQuestion = 0;
-    let score = 0;
-    let acceptingAnswers = true;
+    const initialQuizState = Object.freeze({
+      currentQuestion: 0,
+      score: 0,
+      acceptingAnswers: true,
+      stage: "quiz"
+    });
 
     const quizView = document.getElementById("quizView");
     const resultsView = document.getElementById("resultsView");
@@ -454,186 +420,245 @@
     const resultMessage = document.getElementById("resultMessage");
     const restartButton = document.getElementById("restart");
 
-    function renderQuestion() {
-      const item = questions[currentQuestion];
-      acceptingAnswers = true;
-      questionCount.textContent = `Question ${currentQuestion + 1} of ${questions.length}`;
-      scoreText.textContent = `Score: ${score}`;
-      progressBar.style.transform = `scaleX(${(currentQuestion + 1) / questions.length})`;
-      progressTrack.setAttribute("aria-valuenow", String(currentQuestion + 1));
+    const getCurrentQuestion = state => questions[state.currentQuestion];
+    const isCorrectAnswer = (state, answerIndex) => answerIndex === getCurrentQuestion(state).correct;
+    const answerQuiz = (state, answerIndex) => !state.acceptingAnswers
+      ? state
+      : {
+          ...state,
+          score: state.score + (isCorrectAnswer(state, answerIndex) ? 1 : 0),
+          acceptingAnswers: false
+        };
+    const advanceQuiz = state => state.currentQuestion + 1 < questions.length
+      ? {
+          ...state,
+          currentQuestion: state.currentQuestion + 1,
+          acceptingAnswers: true
+        }
+      : { ...state, stage: "results", acceptingAnswers: false };
+    const restartQuiz = () => initialQuizState;
+
+    const getResultReaction = score => score === questions.length
+      ? { emoji: "🚀", message: "Perfect mission! You're a cosmic genius." }
+      : score >= 7
+        ? { emoji: "🪐", message: "Great mission! Your space knowledge shines." }
+        : score >= 4
+          ? { emoji: "🌙", message: "Good start! There's a whole universe to explore." }
+          : { emoji: "🌍", message: "Keep exploring — every astronaut starts somewhere." };
+
+    const createAnswerButton = (state, answer, index) => {
+      const button = document.createElement("button");
+      button.className = "answer";
+      button.type = "button";
+      button.textContent = answer;
+      button.addEventListener("click", () => selectAnswer(state, index, button));
+      return button;
+    };
+
+    const renderQuestion = state => {
+      const item = getCurrentQuestion(state);
+      questionCount.textContent = `Question ${state.currentQuestion + 1} of ${questions.length}`;
+      scoreText.textContent = `Score: ${state.score}`;
+      progressBar.style.transform = `scaleX(${(state.currentQuestion + 1) / questions.length})`;
+      progressTrack.setAttribute("aria-valuenow", String(state.currentQuestion + 1));
       questionText.textContent = item.question;
       feedback.textContent = "";
       feedback.className = "feedback";
-      answersContainer.replaceChildren();
+      answersContainer.replaceChildren(...item.answers.map((answer, index) =>
+        createAnswerButton(state, answer, index)
+      ));
+    };
 
-      item.answers.forEach((answer, index) => {
-        const button = document.createElement("button");
-        button.className = "answer";
-        button.type = "button";
-        button.textContent = answer;
-        button.addEventListener("click", () => selectAnswer(index, button));
-        answersContainer.appendChild(button);
-      });
-    }
-
-    function selectAnswer(index, button) {
-      if (!acceptingAnswers) return;
-      acceptingAnswers = false;
-      const item = questions[currentQuestion];
+    const renderAnswerFeedback = (state, answerIndex, selectedButton) => {
+      const item = getCurrentQuestion(state);
       const buttons = [...answersContainer.querySelectorAll(".answer")];
 
-      buttons.forEach(answerButton => { answerButton.disabled = true; });
+      buttons.forEach(button => { button.disabled = true; });
 
-      if (index === item.correct) {
-        score++;
-        button.classList.add("correct");
+      if (isCorrectAnswer(state, answerIndex)) {
+        selectedButton.classList.add("correct");
         feedback.textContent = "Correct — stellar!";
         feedback.className = "feedback correct";
       } else {
-        button.classList.add("wrong");
+        selectedButton.classList.add("wrong");
         buttons[item.correct].classList.add("correct");
         feedback.textContent = `Not quite — it was ${item.answers[item.correct]}.`;
         feedback.className = "feedback wrong";
       }
 
-      scoreText.textContent = `Score: ${score}`;
+      scoreText.textContent = `Score: ${state.score}`;
+    };
 
-      window.setTimeout(() => {
-        currentQuestion++;
-        if (currentQuestion < questions.length) {
-          renderQuestion();
-        } else {
-          showResults();
-        }
-      }, 1050);
-    }
-
-    function showResults() {
+    const renderResults = state => {
+      const reaction = getResultReaction(state.score);
       quizView.classList.add("hidden");
       resultsView.classList.remove("hidden");
-      finalScore.textContent = `${score} / ${questions.length}`;
+      finalScore.textContent = `${state.score} / ${questions.length}`;
+      resultEmoji.textContent = reaction.emoji;
+      resultMessage.textContent = reaction.message;
+    };
 
-      if (score === 10) {
-        resultEmoji.textContent = "🚀";
-        resultMessage.textContent = "Perfect mission! You're a cosmic genius.";
-      } else if (score >= 7) {
-        resultEmoji.textContent = "🪐";
-        resultMessage.textContent = "Great mission! Your space knowledge shines.";
-      } else if (score >= 4) {
-        resultEmoji.textContent = "🌙";
-        resultMessage.textContent = "Good start! There's a whole universe to explore.";
-      } else {
-        resultEmoji.textContent = "🌍";
-        resultMessage.textContent = "Keep exploring — every astronaut starts somewhere.";
-      }
-    }
+    const render = state => state.stage === "results"
+      ? renderResults(state)
+      : renderQuestion(state);
 
-    function restartQuiz() {
-      currentQuestion = 0;
-      score = 0;
+    let state = initialQuizState;
+
+    const updateState = transition => {
+      state = transition(state);
+      render(state);
+    };
+
+    const selectAnswer = (renderedState, answerIndex, selectedButton) => {
+      if (!renderedState.acceptingAnswers) return;
+
+      const answeredState = answerQuiz(renderedState, answerIndex);
+      state = answeredState;
+      renderAnswerFeedback(answeredState, answerIndex, selectedButton);
+
+      window.setTimeout(() => {
+        updateState(advanceQuiz);
+      }, 1050);
+    };
+
+    restartButton.addEventListener("click", () => {
+      state = restartQuiz();
       resultsView.classList.add("hidden");
       quizView.classList.remove("hidden");
-      renderQuestion();
+      render(state);
       answersContainer.querySelector(".answer")?.focus();
-    }
+    });
 
-    restartButton.addEventListener("click", restartQuiz);
-    renderQuestion();
+    const constellation = Object.freeze([
+      [0.16, 0.27], [0.20, 0.21], [0.25, 0.24], [0.29, 0.18],
+      [0.33, 0.27], [0.38, 0.22], [0.42, 0.30],
+      [0.58, 0.74], [0.62, 0.68], [0.67, 0.71], [0.71, 0.63],
+      [0.76, 0.68], [0.72, 0.79], [0.66, 0.82]
+    ]);
 
-    function drawStarfield() {
-      const canvas = document.getElementById("starfield");
-      const ctx = canvas.getContext("2d");
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const constellationStars = Object.freeze([
+      [0.16, 0.27, 1.8], [0.20, 0.21, 1.2], [0.25, 0.24, 1.5],
+      [0.29, 0.18, 1.8], [0.33, 0.27, 1.1], [0.38, 0.22, 1.3],
+      [0.42, 0.30, 1.6], [0.58, 0.74, 2.0], [0.62, 0.68, 1.4],
+      [0.67, 0.71, 1.7], [0.71, 0.63, 1.5], [0.76, 0.68, 1.2],
+      [0.72, 0.79, 1.1], [0.66, 0.82, 1.5]
+    ]);
 
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "rgba(4, 10, 28, 0.72)";
-      ctx.fillRect(0, 0, width, height);
+    const nextRandom = seed => {
+      const nextSeed = (seed * 16807) % 2147483647;
+      return { seed: nextSeed, value: (nextSeed - 1) / 2147483646 };
+    };
 
-      let seed = 1208;
-      const random = () => {
-        seed = (seed * 16807) % 2147483647;
-        return (seed - 1) / 2147483646;
-      };
+    const takeRandom = (accumulator, count = 1) => Array.from(
+      { length: count },
+      () => null
+    ).reduce(
+      ({ seed, values }, _) => {
+        const random = nextRandom(seed);
+        return { seed: random.seed, values: [...values, random.value] };
+      },
+      { seed: accumulator.seed, values: [] }
+    );
 
-      const milkyWay = ctx.createLinearGradient(
+    const generateStars = (count, width, height) =>
+      Array.from({ length: count }).reduce((accumulator) => {
+        const position = takeRandom(accumulator, 4);
+        const [x, y, sizeRoll, remaining] = position.values;
+        const alphaAndWarmth = takeRandom({ seed: position.seed }, 2);
+        const star = {
+          x: x * width,
+          y: y * height,
+          radius: sizeRoll > 0.985 ? 1.7 : sizeRoll > 0.82 ? 1.05 : 0.55,
+          alpha: 0.32 + remaining * 0.68,
+          warmth: alphaAndWarmth.values[0]
+        };
+        return {
+          seed: alphaAndWarmth.seed,
+          stars: [...accumulator.stars, star]
+        };
+      }, { seed: 1208, stars: [] }).stars;
+
+    const getStarColor = ({ warmth, alpha }) => warmth > 0.92
+      ? `rgba(255, 221, 183, ${alpha})`
+      : warmth < 0.12
+        ? `rgba(181, 205, 255, ${alpha})`
+        : `rgba(235, 241, 255, ${alpha})`;
+
+    const drawMilkyWay = (ctx, width, height) => {
+      const gradient = ctx.createLinearGradient(
         width * 0.05,
         height * 0.78,
         width * 0.82,
         height * 0.08
       );
-      milkyWay.addColorStop(0, "rgba(128, 154, 204, 0)");
-      milkyWay.addColorStop(0.38, "rgba(158, 176, 210, 0.10)");
-      milkyWay.addColorStop(0.58, "rgba(213, 198, 183, 0.07)");
-      milkyWay.addColorStop(1, "rgba(128, 154, 204, 0)");
+      gradient.addColorStop(0, "rgba(128, 154, 204, 0)");
+      gradient.addColorStop(0.38, "rgba(158, 176, 210, 0.10)");
+      gradient.addColorStop(0.58, "rgba(213, 198, 183, 0.07)");
+      gradient.addColorStop(1, "rgba(128, 154, 204, 0)");
       ctx.save();
       ctx.translate(width * 0.42, height * 0.42);
       ctx.rotate(-0.92);
       ctx.scale(1, 0.18);
-      ctx.fillStyle = milkyWay;
+      ctx.fillStyle = gradient;
       ctx.beginPath();
       ctx.ellipse(0, 0, width * 0.72, height * 0.16, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    };
 
-      for (let i = 0; i < Math.floor(width * height / 2400); i++) {
-        const x = random() * width;
-        const y = random() * height;
-        const sizeRoll = random();
-        const radius = sizeRoll > 0.985 ? 1.7 : sizeRoll > 0.82 ? 1.05 : 0.55;
-        const alpha = 0.32 + random() * 0.68;
-        const warmth = random();
-        ctx.beginPath();
-        ctx.fillStyle = warmth > 0.92
-          ? `rgba(255, 221, 183, ${alpha})`
-          : warmth < 0.12
-            ? `rgba(181, 205, 255, ${alpha})`
-            : `rgba(235, 241, 255, ${alpha})`;
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const drawStars = (ctx, stars) => stars.forEach(star => {
+      ctx.beginPath();
+      ctx.fillStyle = getStarColor(star);
+      ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
-      const constellation = [
-        [0.16, 0.27], [0.20, 0.21], [0.25, 0.24], [0.29, 0.18],
-        [0.33, 0.27], [0.38, 0.22], [0.42, 0.30],
-        [0.58, 0.74], [0.62, 0.68], [0.67, 0.71], [0.71, 0.63],
-        [0.76, 0.68], [0.72, 0.79], [0.66, 0.82]
-      ];
+    const drawConstellationPath = (ctx, width, height) => {
       ctx.save();
       ctx.strokeStyle = "rgba(167, 190, 226, 0.13)";
       ctx.lineWidth = 0.8;
       ctx.beginPath();
-      for (let i = 0; i < 7; i++) {
-        const [x, y] = constellation[i];
-        if (i === 0) ctx.moveTo(x * width, y * height);
+      constellation.slice(0, 7).forEach(([x, y], index) => {
+        if (index === 0) ctx.moveTo(x * width, y * height);
         else ctx.lineTo(x * width, y * height);
-      }
+      });
       ctx.moveTo(constellation[7][0] * width, constellation[7][1] * height);
-      for (let i = 8; i < constellation.length; i++) {
-        const [x, y] = constellation[i];
+      constellation.slice(8).forEach(([x, y]) => {
         ctx.lineTo(x * width, y * height);
-      }
+      });
       ctx.stroke();
       ctx.restore();
+    };
 
-      [
-        [0.16, 0.27, 1.8], [0.20, 0.21, 1.2], [0.25, 0.24, 1.5],
-        [0.29, 0.18, 1.8], [0.33, 0.27, 1.1], [0.38, 0.22, 1.3],
-        [0.42, 0.30, 1.6], [0.58, 0.74, 2.0], [0.62, 0.68, 1.4],
-        [0.67, 0.71, 1.7], [0.71, 0.63, 1.5], [0.76, 0.68, 1.2],
-        [0.72, 0.79, 1.1], [0.66, 0.82, 1.5]
-      ].forEach(([x, y, radius]) => {
+    const drawConstellationStars = (ctx, width, height) =>
+      constellationStars.forEach(([x, y, radius]) => {
         ctx.beginPath();
         ctx.fillStyle = "rgba(255, 248, 226, 0.94)";
         ctx.arc(x * width, y * height, radius, 0, Math.PI * 2);
         ctx.fill();
       });
-    }
 
+    const drawStarfield = () => {
+      const canvas = document.getElementById("starfield");
+      const ctx = canvas.getContext("2d");
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const stars = generateStars(Math.floor(width * height / 2400), width, height);
+
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "rgba(4, 10, 28, 0.72)";
+      ctx.fillRect(0, 0, width, height);
+
+      [drawMilkyWay, drawConstellationPath].forEach(draw => draw(ctx, width, height));
+      drawStars(ctx, stars);
+      drawConstellationStars(ctx, width, height);
+    };
+
+    render(state);
     drawStarfield();
     window.addEventListener("resize", drawStarfield);
   </script>
