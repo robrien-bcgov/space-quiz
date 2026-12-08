@@ -18,6 +18,8 @@
       --correct-bg: #daf4e8;
       --wrong: #c84c61;
       --wrong-bg: #ffe1e6;
+      --review-correct: #0f7253;
+      --review-wrong: #a83249;
       --shadow: 0 24px 60px rgba(64, 74, 130, 0.16);
     }
 
@@ -34,6 +36,8 @@
         --correct-bg: rgba(46, 170, 126, 0.20);
         --wrong: #ff8598;
         --wrong-bg: rgba(207, 67, 95, 0.20);
+        --review-correct: var(--correct);
+        --review-wrong: var(--wrong);
         --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
       }
     }
@@ -75,9 +79,10 @@
 
     .card {
       min-height: 420px;
+      max-height: calc(100vh - 48px);
       padding: 28px;
       position: relative;
-      overflow: hidden;
+      overflow-y: auto;
       border: 1px solid rgba(143, 152, 255, 0.32);
       border-radius: 12px;
       background: var(--card);
@@ -260,11 +265,14 @@
     .results {
       display: grid;
       min-height: 364px;
-      place-items: center;
+      place-items: start center;
       text-align: center;
     }
 
-    .result-inner { animation: resultIn 650ms cubic-bezier(.2,.8,.2,1); }
+    .result-inner {
+      width: 100%;
+      animation: resultIn 650ms cubic-bezier(.2,.8,.2,1);
+    }
 
     .emoji {
       display: block;
@@ -291,6 +299,79 @@
       font-size: 44px;
       font-weight: 850;
       line-height: 1;
+    }
+
+    .learning-review {
+      margin: 18px 0 16px;
+      text-align: left;
+    }
+
+    .learning-review h2 {
+      margin: 0 0 10px;
+      color: var(--text);
+      font-size: 18px;
+    }
+
+    .review-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .review-item {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .review-item h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    .review-item dl {
+      display: grid;
+      grid-template-columns: minmax(92px, auto) 1fr;
+      gap: 4px 10px;
+      margin: 0;
+    }
+
+    .review-item dt {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .review-item dd {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .review-item .selected-answer {
+      color: var(--review-wrong);
+    }
+
+    .review-item .correct-answer {
+      color: var(--review-correct);
+    }
+
+    @media (prefers-color-scheme: light) {
+      .review-item {
+        --wrong: #a53044;
+        --correct: #10664d;
+      }
+    }
+
+    .no-review {
+      margin: 18px 0 16px;
+      padding: 14px;
+      border: 1px solid var(--correct);
+      border-radius: 6px;
+      color: var(--correct);
+      background: var(--correct-bg);
+      font-weight: 800;
     }
 
     .restart {
@@ -344,8 +425,15 @@
 
     @media (max-width: 480px) {
       .quiz-shell { width: min(520px, calc(100% - 20px)); }
-      .card { min-height: 390px; padding: 22px 18px; border-radius: 20px; }
+      .card {
+        min-height: 390px;
+        max-height: calc(100vh - 20px);
+        padding: 22px 18px;
+        border-radius: 20px;
+      }
       h1 { min-height: 62px; }
+      .review-item dl { grid-template-columns: 1fr; gap: 2px; }
+      .review-item dd { margin-bottom: 4px; }
     }
   </style>
 </head>
@@ -374,8 +462,13 @@
       <div class="results hidden" id="resultsView">
         <div class="result-inner">
           <span class="emoji" id="resultEmoji" aria-hidden="true"></span>
-          <h1 id="resultTitle">Mission complete!</h1>
+          <h1 id="resultTitle" tabindex="-1">Mission complete!</h1>
           <p><span class="final-score" id="finalScore"></span><span id="resultMessage"></span></p>
+          <section class="learning-review" id="learningReview" aria-labelledby="reviewTitle">
+            <h2 id="reviewTitle" tabindex="-1">Learning review</h2>
+            <div class="review-list" id="reviewList"></div>
+          </section>
+          <p class="no-review hidden" id="noReview">No answers need review.</p>
           <button class="restart" id="restart" type="button">Launch again</button>
         </div>
       </div>
@@ -425,6 +518,7 @@
       score: 0,
       acceptingAnswers: true,
       stage: "quiz",
+      review: Object.freeze([]),
       quiz: createQuiz()
     });
 
@@ -440,6 +534,10 @@
     const finalScore = document.getElementById("finalScore");
     const resultEmoji = document.getElementById("resultEmoji");
     const resultMessage = document.getElementById("resultMessage");
+    const resultTitle = document.getElementById("resultTitle");
+    const learningReview = document.getElementById("learningReview");
+    const reviewList = document.getElementById("reviewList");
+    const noReview = document.getElementById("noReview");
     const restartButton = document.getElementById("restart");
 
     const getCurrentQuestion = state => state.quiz[state.currentQuestion];
@@ -449,6 +547,16 @@
       : {
           ...state,
           score: state.score + (isCorrectAnswer(state, answerIndex) ? 1 : 0),
+          review: isCorrectAnswer(state, answerIndex)
+            ? state.review
+            : Object.freeze([
+                ...state.review,
+                Object.freeze({
+                  question: getCurrentQuestion(state).question,
+                  selectedAnswer: getCurrentQuestion(state).answers[answerIndex],
+                  correctAnswer: getCurrentQuestion(state).answers[getCurrentQuestion(state).correct]
+                })
+              ]),
           acceptingAnswers: false
         };
     const advanceQuiz = state => state.currentQuestion + 1 < state.quiz.length
@@ -511,6 +619,39 @@
       scoreText.textContent = `Score: ${state.score}`;
     };
 
+    const createReviewItem = review => {
+      const article = document.createElement("article");
+      article.className = "review-item";
+
+      const question = document.createElement("h3");
+      question.textContent = review.question;
+
+      const details = document.createElement("dl");
+
+      const selectedLabel = document.createElement("dt");
+      selectedLabel.textContent = "Your answer";
+      const selectedValue = document.createElement("dd");
+      selectedValue.className = "selected-answer";
+      selectedValue.textContent = review.selectedAnswer;
+
+      const correctLabel = document.createElement("dt");
+      correctLabel.textContent = "Correct answer";
+      const correctValue = document.createElement("dd");
+      correctValue.className = "correct-answer";
+      correctValue.textContent = review.correctAnswer;
+
+      details.append(selectedLabel, selectedValue, correctLabel, correctValue);
+      article.append(question, details);
+      return article;
+    };
+
+    const renderReview = review => {
+      const hasMisses = review.length > 0;
+      learningReview.classList.toggle("hidden", !hasMisses);
+      noReview.classList.toggle("hidden", hasMisses);
+      reviewList.replaceChildren(...review.map(createReviewItem));
+    };
+
     const renderResults = state => {
       const reaction = getResultReaction(state.score, state.quiz.length);
       quizView.classList.add("hidden");
@@ -518,6 +659,8 @@
       finalScore.textContent = `${state.score} / ${state.quiz.length}`;
       resultEmoji.textContent = reaction.emoji;
       resultMessage.textContent = reaction.message;
+      renderReview(state.review);
+      resultTitle.focus();
     };
 
     const render = state => state.stage === "results"

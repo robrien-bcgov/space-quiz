@@ -37,4 +37,4 @@ Keep the single-file and zero-dependency structure unless the repository is expl
 - Preserve reduced-motion behavior and avoid introducing continuous or distracting animation.
 - Keep the starfield responsive and non-interactive (`aria-hidden="true"` and pointer events disabled).
 - Update `README.md` if deployment or local-use instructions change.
-- Always use the functional style paradigm when writing code. It should be elegant, efficient, and should manage code complexity through functional composition.
+- Apply SOLID principles by keeping responsibilities clear and boundaries small; use the simplest structure that fits this single-file application.
