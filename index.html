@@ -301,6 +301,14 @@
       line-height: 1;
     }
 
+    .best-score {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 800;
+    }
+
     .learning-review {
       margin: 18px 0 16px;
       text-align: left;
@@ -463,7 +471,11 @@
         <div class="result-inner">
           <span class="emoji" id="resultEmoji" aria-hidden="true"></span>
           <h1 id="resultTitle" tabindex="-1">Mission complete!</h1>
-          <p><span class="final-score" id="finalScore"></span><span id="resultMessage"></span></p>
+          <p>
+            <span class="final-score" id="finalScore"></span>
+            <span class="best-score" id="bestScore"></span>
+            <span id="resultMessage"></span>
+          </p>
           <section class="learning-review" id="learningReview" aria-labelledby="reviewTitle">
             <h2 id="reviewTitle" tabindex="-1">Learning review</h2>
             <div class="review-list" id="reviewList"></div>
@@ -532,6 +544,7 @@
     const answersContainer = document.getElementById("answers");
     const feedback = document.getElementById("feedback");
     const finalScore = document.getElementById("finalScore");
+    const bestScoreText = document.getElementById("bestScore");
     const resultEmoji = document.getElementById("resultEmoji");
     const resultMessage = document.getElementById("resultMessage");
     const resultTitle = document.getElementById("resultTitle");
@@ -539,6 +552,31 @@
     const reviewList = document.getElementById("reviewList");
     const noReview = document.getElementById("noReview");
     const restartButton = document.getElementById("restart");
+    const bestScoreStorageKey = "space-exploration-quiz:best-score";
+
+    const isValidScore = score => Number.isInteger(score) && score >= 0 && score <= questions.length;
+    const readBestScore = () => {
+      try {
+        const storedScore = window.localStorage.getItem(bestScoreStorageKey);
+        const parsedScore = storedScore !== null && /^\d+$/.test(storedScore) ? Number(storedScore) : null;
+        return isValidScore(parsedScore) ? parsedScore : null;
+      } catch {
+        return null;
+      }
+    };
+    const writeBestScore = score => {
+      try {
+        window.localStorage.setItem(bestScoreStorageKey, String(score));
+      } catch {
+        // Storage can be unavailable; the current result should still render.
+      }
+    };
+    const getBestScoreForResult = score => {
+      const storedScore = readBestScore();
+      const bestScore = storedScore === null ? score : Math.max(storedScore, score);
+      if (storedScore === null || score > storedScore) writeBestScore(bestScore);
+      return bestScore;
+    };
 
     const getCurrentQuestion = state => state.quiz[state.currentQuestion];
     const isCorrectAnswer = (state, answerIndex) => answerIndex === getCurrentQuestion(state).correct;
@@ -654,9 +692,11 @@
 
     const renderResults = state => {
       const reaction = getResultReaction(state.score, state.quiz.length);
+      const bestScore = getBestScoreForResult(state.score);
       quizView.classList.add("hidden");
       resultsView.classList.remove("hidden");
       finalScore.textContent = `${state.score} / ${state.quiz.length}`;
+      bestScoreText.textContent = `Best score: ${bestScore} / ${state.quiz.length}`;
       resultEmoji.textContent = reaction.emoji;
       resultMessage.textContent = reaction.message;
       renderReview(state.review);
